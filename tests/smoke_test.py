@@ -276,6 +276,56 @@ def assert_logs_daemon_once(module) -> None:
         assert paths["tui_log"].read_text(encoding="utf-8") == ""
 
 
+def assert_logs_daemon_records_rotation_errors(module) -> None:
+    with tempfile.TemporaryDirectory() as td:
+        paths = make_fake_home(Path(td))
+        daemon_log = Path(td) / "keep-codex-fastd.log.jsonl"
+        pid_file = Path(td) / "keep-codex-fastd.pid"
+        original_rotate_logs = module.rotate_logs
+        calls = 0
+
+        def failing_apply(codex_home, threshold_mb, stamp, apply):
+            nonlocal calls
+            calls += 1
+            if apply:
+                raise PermissionError("locked wal")
+            return original_rotate_logs(codex_home, threshold_mb, stamp, apply)
+
+        module.rotate_logs = failing_apply
+        try:
+            args = argparse.Namespace(
+                daemon=True,
+                daemon_once=True,
+                daemon_interval_seconds=5,
+                daemon_log=str(daemon_log),
+                daemon_pid_file=str(pid_file),
+                codex_home=str(paths["codex_home"]),
+                rotate_logs_above_mb=0,
+            )
+            assert module.run(args) == 0
+        finally:
+            module.rotate_logs = original_rotate_logs
+
+        assert calls >= 2
+        assert not pid_file.exists()
+        text = daemon_log.read_text(encoding="utf-8")
+        assert '"event": "rotation_error"' in text
+        assert "PermissionError" in text
+        assert '"event": "stopped"' in text
+
+
+def assert_log_candidates_prioritize_sqlite_sidecars(module) -> None:
+    with tempfile.TemporaryDirectory() as td:
+        codex_home = Path(td) / ".codex"
+        codex_home.mkdir()
+        for name in ["logs_2.sqlite", "logs_2.sqlite-shm", "logs_2.sqlite-wal"]:
+            (codex_home / name).write_text(name, encoding="utf-8")
+
+        names = [item.path.name for item in module.log_candidates(codex_home)]
+
+        assert names == ["logs_2.sqlite-shm", "logs_2.sqlite-wal", "logs_2.sqlite"]
+
+
 def main() -> int:
     module = load_module()
     assert_report_mode(module)
@@ -284,6 +334,8 @@ def main() -> int:
     assert_apply_mode(module)
     assert_logs_only_apply_mode(module)
     assert_logs_daemon_once(module)
+    assert_logs_daemon_records_rotation_errors(module)
+    assert_log_candidates_prioritize_sqlite_sidecars(module)
     print("smoke tests passed")
     return 0
 

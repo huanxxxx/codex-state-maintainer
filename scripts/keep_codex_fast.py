@@ -16,6 +16,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+import traceback
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -443,10 +444,17 @@ def move_stale_worktrees(codex_home: Path, backup_root: Path, days: int, stamp: 
     report(f"worktree_manifest {manifest}")
 
 
+def log_candidate_sort_key(path: Path) -> tuple[str, int, str]:
+    name = path.name
+    if name.endswith(("-shm", "-wal")):
+        return (name.rsplit("-", 1)[0], 0, name)
+    return (name, 1, name)
+
+
 def log_candidates(codex_home: Path) -> list[LogCandidate]:
     candidates: list[LogCandidate] = []
     seen: set[Path] = set()
-    for path in sorted(codex_home.glob("logs_*.sqlite*")):
+    for path in sorted(codex_home.glob("logs_*.sqlite*"), key=log_candidate_sort_key):
         if path.is_file():
             resolved = canonical_path(path)
             if resolved not in seen:
@@ -536,32 +544,43 @@ def run_logs_daemon(args: argparse.Namespace) -> int:
     try:
         while True:
             stamp = now_stamp()
-            before = rotate_logs(codex_home, threshold_mb, stamp, apply=False)
-            report_jsonl(
-                log_path,
-                {
-                    "event": "check",
-                    "logs_mb": float(mb(before.total)),
-                    "logs_sqlite_mb": float(mb(before.sqlite_total)),
-                    "logs_plaintext_mb": float(mb(before.plaintext_total)),
-                },
-            )
-            if before.total >= threshold_mb * 1024 * 1024:
-                running = codex_processes_running()
-                if running:
-                    report_jsonl(log_path, {"event": "waiting_for_codex_exit", "blocking_processes": len(running)})
-                    wait_for_codex_exit()
-                stamp = now_stamp()
-                rotated = rotate_logs(codex_home, threshold_mb, stamp, apply=True)
-                after = rotate_logs(codex_home, threshold_mb, stamp, apply=False)
+            try:
+                before = rotate_logs(codex_home, threshold_mb, stamp, apply=False)
                 report_jsonl(
                     log_path,
                     {
-                        "event": "rotated",
-                        "before_logs_mb": float(mb(rotated.total)),
-                        "after_logs_mb": float(mb(after.total)),
-                        "archive_root": str(rotated.archive_root) if rotated.archive_root else None,
-                        "ok": after.total < threshold_mb * 1024 * 1024,
+                        "event": "check",
+                        "logs_mb": float(mb(before.total)),
+                        "logs_sqlite_mb": float(mb(before.sqlite_total)),
+                        "logs_plaintext_mb": float(mb(before.plaintext_total)),
+                    },
+                )
+                if before.total >= threshold_mb * 1024 * 1024:
+                    running = codex_processes_running()
+                    if running:
+                        report_jsonl(log_path, {"event": "waiting_for_codex_exit", "blocking_processes": len(running)})
+                        wait_for_codex_exit()
+                    stamp = now_stamp()
+                    rotated = rotate_logs(codex_home, threshold_mb, stamp, apply=True)
+                    after = rotate_logs(codex_home, threshold_mb, stamp, apply=False)
+                    report_jsonl(
+                        log_path,
+                        {
+                            "event": "rotated",
+                            "before_logs_mb": float(mb(rotated.total)),
+                            "after_logs_mb": float(mb(after.total)),
+                            "archive_root": str(rotated.archive_root) if rotated.archive_root else None,
+                            "ok": after.total < threshold_mb * 1024 * 1024,
+                        },
+                    )
+            except Exception as exc:
+                report_jsonl(
+                    log_path,
+                    {
+                        "event": "rotation_error",
+                        "error_type": type(exc).__name__,
+                        "error": str(exc),
+                        "traceback": traceback.format_exc(limit=5),
                     },
                 )
             if getattr(args, "daemon_once", False):
