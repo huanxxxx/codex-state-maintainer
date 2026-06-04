@@ -6,6 +6,12 @@ Safe, backup-first maintenance for local Codex state.
 
 Codex State Maintainer helps heavy Codex users inspect and clean local state without losing continuity. It is intentionally conservative: report mode is read-only, apply mode archives instead of deleting, and the resident daemon is logs-only.
 
+## Why This Matters
+
+Long-running AI coding workflows accumulate state quickly: chat sessions, SQLite logs, worktrees, project entries, and handoff material all grow over time. That state is useful, but unmanaged growth can make local tooling slower, harder to inspect, and harder to resume safely.
+
+Codex State Maintainer gives maintainers a small, auditable control surface for that problem. It separates inspection from mutation, keeps full maintenance backup-first, and keeps the resident daemon limited to log rotation. The goal is not to erase history; it is to keep active work fast while preserving enough context to recover.
+
 ## What It Does
 
 - Reports local Codex state size and maintenance candidates.
