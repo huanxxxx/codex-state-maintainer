@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 if (-not $Command) {
-    Write-Host "Usage: scripts\keep-codex-fastd.cmd <command>"
+    Write-Host "Usage: scripts\codex-state-maintainerd.cmd <command>"
     Write-Host ""
     Write-Host "Commands:"
     Write-Host "  start       Start logs-only maintenance daemon."
@@ -23,9 +23,9 @@ if (-not $Command) {
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $CodexHome = Join-Path $env:USERPROFILE ".codex"
 $RunDir = Join-Path $CodexHome "maintenance-runs"
-$PidFile = Join-Path $RunDir "keep-codex-fastd.pid"
-$LogFile = Join-Path $RunDir "keep-codex-fastd.log.jsonl"
-$DaemonScript = Join-Path $ScriptDir "keep_codex_fast.py"
+$PidFile = Join-Path $RunDir "codex-state-maintainerd.pid"
+$LogFile = Join-Path $RunDir "codex-state-maintainerd.log.jsonl"
+$DaemonScript = Join-Path $ScriptDir "codex_state_maintainer.py"
 $ExtraArgs = @()
 if ($RemainingArgs) {
     $ExtraArgs = @($RemainingArgs | Where-Object { $null -ne $_ -and $_ -ne "" })
@@ -67,7 +67,7 @@ switch ($Command.ToLowerInvariant()) {
         New-Item -ItemType Directory -Path $RunDir -Force | Out-Null
         $existingPid = Get-DaemonPid
         if ($existingPid -and (Test-DaemonProcess -PidValue $existingPid)) {
-            Write-Host "keep-codex-fastd: already running pid $existingPid"
+            Write-Host "codex-state-maintainerd: already running pid $existingPid"
             exit 0
         }
         if (Test-Path -LiteralPath $PidFile) {
@@ -81,14 +81,14 @@ switch ($Command.ToLowerInvariant()) {
 
         $newPid = Get-DaemonPid
         if ($newPid) {
-            Write-Host "keep-codex-fastd: started pid $newPid"
+            Write-Host "codex-state-maintainerd: started pid $newPid"
         } else {
-            Write-Host "keep-codex-fastd: start requested"
+            Write-Host "codex-state-maintainerd: start requested"
         }
         exit 0
     }
     "status" {
-        Write-Host "keep-codex-fastd status"
+        Write-Host "codex-state-maintainerd status"
         $existingPid = Get-DaemonPid
         if ($existingPid) {
             if (Test-DaemonProcess -PidValue $existingPid) {
@@ -112,14 +112,14 @@ switch ($Command.ToLowerInvariant()) {
     "stop" {
         $existingPid = Get-DaemonPid
         if (-not $existingPid) {
-            Write-Host "keep-codex-fastd: already stopped"
+            Write-Host "codex-state-maintainerd: already stopped"
             exit 0
         }
         if (Test-DaemonProcess -PidValue $existingPid) {
             Stop-Process -Id $existingPid -Force
-            Write-Host "keep-codex-fastd: stopped pid $existingPid"
+            Write-Host "codex-state-maintainerd: stopped pid $existingPid"
         } else {
-            Write-Host "keep-codex-fastd: stale pid $existingPid cleared"
+            Write-Host "codex-state-maintainerd: stale pid $existingPid cleared"
         }
         if (Test-Path -LiteralPath $PidFile) {
             Remove-Item -LiteralPath $PidFile -Force

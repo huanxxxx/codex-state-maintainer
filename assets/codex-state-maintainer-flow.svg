@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1300" height="900" viewBox="0 0 1300 900" role="img" aria-labelledby="title desc">
-  <title id="title">Keep Codex Fast simple checklist</title>
+  <title id="title">Codex State Maintainer simple checklist</title>
   <desc id="desc">A simple checklist showing what the skill does: report, handoff, backup, archive safely, continue fresh.</desc>
   <defs>
     <style>
@@ -16,7 +16,7 @@
   </defs>
 
   <rect class="bg" width="1300" height="900" rx="34"/>
-  <text x="84" y="88" class="ink" font-size="46" font-weight="820">Use keep-codex-fast like this</text>
+  <text x="84" y="88" class="ink" font-size="46" font-weight="820">Use codex-state-maintainer like this</text>
   <text x="84" y="130" class="muted" font-size="24">A simple checklist for preserving context before archiving local weight.</text>
 
   <line x1="142" y1="220" x2="142" y2="690" class="line"/>

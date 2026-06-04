@@ -20,7 +20,7 @@ Do not include real Codex logs, session data, credentials, tokens, or backups un
 
 ## Sensitive Data Boundaries
 
-Keep Codex Fast may inspect local Codex metadata and logs. It should not:
+Codex State Maintainer may inspect local Codex metadata and logs. It should not:
 
 - collect telemetry
 - make network calls

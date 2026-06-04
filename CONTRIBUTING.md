@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve Keep Codex Fast.
+Thanks for helping improve Codex State Maintainer.
 
 ## Ground Rules
 
@@ -18,7 +18,7 @@ No third-party Python dependencies are required.
 ```bash
 python --version
 python tests/smoke_test.py
-python -m py_compile scripts/keep_codex_fast.py tests/smoke_test.py
+python -m py_compile scripts/codex_state_maintainer.py tests/smoke_test.py
 ```
 
 Optional:

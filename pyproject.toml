@@ -1,11 +1,11 @@
 [project]
-name = "keep-codex-fast"
+name = "codex-state-maintainer"
 version = "0.1.0"
 description = "Safe, backup-first maintenance for local Codex state."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-authors = [{ name = "Keep Codex Fast contributors" }]
+authors = [{ name = "Codex State Maintainer contributors" }]
 keywords = ["codex", "maintenance", "logs", "cleanup", "developer-tools"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -21,8 +21,8 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/vibeforge1111/keep-codex-fast"
-Issues = "https://github.com/vibeforge1111/keep-codex-fast/issues"
+Homepage = "https://github.com/huanxxxx/codex-state-maintainer"
+Issues = "https://github.com/huanxxxx/codex-state-maintainer/issues"
 
 [tool.pytest.ini_options]
 python_files = ["smoke_test.py", "test_*.py"]

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Reframed the repository as an independent open source utility rather than a bundled Codex skill.
+- Renamed the project to Codex State Maintainer to avoid confusion with the original `vibeforge1111/keep-codex-fast` skill.
 - Added GitHub-ready contribution, security, issue, and pull request documentation.
 - Updated CI validation for the standalone repository layout.
 

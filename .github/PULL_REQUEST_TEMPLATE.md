@@ -17,7 +17,7 @@ What changed?
 
 ```text
 python tests/smoke_test.py
-python -m py_compile scripts/keep_codex_fast.py tests/smoke_test.py
+python -m py_compile scripts/codex_state_maintainer.py tests/smoke_test.py
 ```
 
 ## Notes

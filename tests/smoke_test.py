@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Smoke tests for keep-codex-fast using a fake Codex home."""
+"""Smoke tests for Codex State Maintainer using a fake Codex home."""
 
 from __future__ import annotations
 
@@ -16,13 +16,13 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts" / "keep_codex_fast.py"
+SCRIPT = ROOT / "scripts" / "codex_state_maintainer.py"
 
 
 def load_module():
-    spec = importlib.util.spec_from_file_location("keep_codex_fast", SCRIPT)
+    spec = importlib.util.spec_from_file_location("codex_state_maintainer", SCRIPT)
     module = importlib.util.module_from_spec(spec)
-    sys.modules["keep_codex_fast"] = module
+    sys.modules["codex_state_maintainer"] = module
     assert spec.loader is not None
     spec.loader.exec_module(module)
     module.codex_processes_running = lambda: []
@@ -195,7 +195,7 @@ def assert_apply_mode(module) -> None:
         assert not paths["log_file"].exists()
         assert paths["tui_log"].exists()
         assert paths["tui_log"].read_text(encoding="utf-8") == ""
-        archived_tui_logs = list((paths["codex_home"] / "archived_logs").glob("keep-codex-fast-*/codex-tui.log"))
+        archived_tui_logs = list((paths["codex_home"] / "archived_logs").glob("codex-state-maintainer-*/codex-tui.log"))
         assert len(archived_tui_logs) == 1
         assert archived_tui_logs[0].read_text(encoding="utf-8") == "tui log"
         assert "DefinitelyMissingKeepCodexFast" not in (paths["codex_home"] / "config.toml").read_text(
@@ -250,8 +250,8 @@ def assert_logs_only_apply_mode(module) -> None:
 def assert_logs_daemon_once(module) -> None:
     with tempfile.TemporaryDirectory() as td:
         paths = make_fake_home(Path(td))
-        daemon_log = Path(td) / "keep-codex-fastd.log.jsonl"
-        pid_file = Path(td) / "keep-codex-fastd.pid"
+        daemon_log = Path(td) / "codex-state-maintainerd.log.jsonl"
+        pid_file = Path(td) / "codex-state-maintainerd.pid"
         args = argparse.Namespace(
             daemon=True,
             daemon_once=True,
@@ -279,8 +279,8 @@ def assert_logs_daemon_once(module) -> None:
 def assert_logs_daemon_records_rotation_errors(module) -> None:
     with tempfile.TemporaryDirectory() as td:
         paths = make_fake_home(Path(td))
-        daemon_log = Path(td) / "keep-codex-fastd.log.jsonl"
-        pid_file = Path(td) / "keep-codex-fastd.pid"
+        daemon_log = Path(td) / "codex-state-maintainerd.log.jsonl"
+        pid_file = Path(td) / "codex-state-maintainerd.pid"
         original_rotate_logs = module.rotate_logs
         calls = 0
 

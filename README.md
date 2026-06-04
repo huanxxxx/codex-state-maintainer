@@ -1,8 +1,10 @@
-# Keep Codex Fast
+# Codex State Maintainer
+
+![Codex State Maintainer cover](assets/codex-state-maintainer-cover.png)
 
 Safe, backup-first maintenance for local Codex state.
 
-Keep Codex Fast helps heavy Codex users inspect and clean local state without losing continuity. It is intentionally conservative: report mode is read-only, apply mode archives instead of deleting, and the resident daemon is logs-only.
+Codex State Maintainer helps heavy Codex users inspect and clean local state without losing continuity. It is intentionally conservative: report mode is read-only, apply mode archives instead of deleting, and the resident daemon is logs-only.
 
 ## What It Does
 
@@ -27,7 +29,7 @@ The daemon is narrower than full maintenance. It only watches Codex log files, w
 
 - Python 3.11 or newer.
 - Windows, macOS, or Linux for report/manual mode.
-- Windows for `scripts\keep-codex-fastd.cmd` daemon helpers.
+- Windows for `scripts\codex-state-maintainerd.cmd` daemon helpers.
 - A local Codex home directory, usually:
   - Windows: `%USERPROFILE%\.codex`
   - macOS/Linux: `~/.codex`
@@ -39,25 +41,25 @@ No third-party Python dependencies are required.
 Run a read-only report:
 
 ```bash
-python scripts/keep_codex_fast.py
+python scripts/codex_state_maintainer.py
 ```
 
 Show raw thread IDs, titles, and paths only when needed:
 
 ```bash
-python scripts/keep_codex_fast.py --details
+python scripts/codex_state_maintainer.py --details
 ```
 
 Use a non-default Codex home:
 
 ```bash
-python scripts/keep_codex_fast.py --codex-home /path/to/.codex
+python scripts/codex_state_maintainer.py --codex-home /path/to/.codex
 ```
 
 On Windows PowerShell:
 
 ```powershell
-python .\scripts\keep_codex_fast.py
+python .\scripts\codex_state_maintainer.py
 ```
 
 ## Full Maintenance
@@ -65,19 +67,19 @@ python .\scripts\keep_codex_fast.py
 Create backups only:
 
 ```bash
-python scripts/keep_codex_fast.py --backup-only
+python scripts/codex_state_maintainer.py --backup-only
 ```
 
 Apply full maintenance after you have created handoffs for active work you may want to resume:
 
 ```bash
-python scripts/keep_codex_fast.py --apply --archive-older-than-days 10 --worktree-older-than-days 7
+python scripts/codex_state_maintainer.py --apply --archive-older-than-days 10 --worktree-older-than-days 7
 ```
 
 If Codex is running, full apply mode will skip mutations unless you explicitly ask it to wait:
 
 ```bash
-python scripts/keep_codex_fast.py --apply --wait-for-codex-exit
+python scripts/codex_state_maintainer.py --apply --wait-for-codex-exit
 ```
 
 Backup folders can contain private local Codex metadata. Keep them local unless you have reviewed their contents.
@@ -87,7 +89,7 @@ Backup folders can contain private local Codex metadata. Keep them local unless 
 Manual logs-only cleanup:
 
 ```bash
-python scripts/keep_codex_fast.py --apply --logs-only --wait-for-codex-exit
+python scripts/codex_state_maintainer.py --apply --logs-only --wait-for-codex-exit
 ```
 
 This mode only rotates Codex log files. It does not archive sessions, move worktrees, prune config, or normalize SQLite paths.
@@ -97,31 +99,31 @@ This mode only rotates Codex log files. It does not archive sessions, move workt
 Start the resident logs-only daemon:
 
 ```cmd
-scripts\keep-codex-fastd.cmd start
+scripts\codex-state-maintainerd.cmd start
 ```
 
 Check status:
 
 ```cmd
-scripts\keep-codex-fastd.cmd status
+scripts\codex-state-maintainerd.cmd status
 ```
 
 Stop it:
 
 ```cmd
-scripts\keep-codex-fastd.cmd stop
+scripts\codex-state-maintainerd.cmd stop
 ```
 
 Run in the foreground for debugging:
 
 ```cmd
-scripts\keep-codex-fastd.cmd foreground
+scripts\codex-state-maintainerd.cmd foreground
 ```
 
 The daemon writes JSONL status to:
 
 ```text
-%USERPROFILE%\.codex\maintenance-runs\keep-codex-fastd.log.jsonl
+%USERPROFILE%\.codex\maintenance-runs\codex-state-maintainerd.log.jsonl
 ```
 
 Typical events include:
@@ -174,16 +176,16 @@ python -m pytest
 Run syntax checks:
 
 ```bash
-python -m py_compile scripts/keep_codex_fast.py tests/smoke_test.py
+python -m py_compile scripts/codex_state_maintainer.py tests/smoke_test.py
 ```
 
 ## Repository Layout
 
 ```text
 scripts/
-  keep_codex_fast.py       Main CLI and daemon logic
-  keep-codex-fastd.cmd     Windows daemon command shim
-  keep-codex-fastd.ps1     Windows daemon launcher
+  codex_state_maintainer.py       Main CLI and daemon logic
+  codex-state-maintainerd.cmd     Windows daemon command shim
+  codex-state-maintainerd.ps1     Windows daemon launcher
 tests/
   smoke_test.py            Fake Codex-home smoke tests
 references/
@@ -201,3 +203,11 @@ MIT. See [LICENSE](LICENSE).
 ## Status
 
 This project is a local maintenance utility. Review output before applying changes, and keep backups private unless you have inspected them.
+
+## Flow
+
+![Codex State Maintainer flow](assets/codex-state-maintainer-flow.svg)
+
+## Acknowledgements
+
+This project was built after studying the safety-first maintenance ideas in the `vibeforge1111/keep-codex-fast` Codex skill. This repository is a separate open source utility with its own name, CLI, daemon launcher, tests, and release documentation.

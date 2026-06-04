@@ -1,0 +1,6 @@
+Codex State Maintainer
+
+This project was built after studying the safety-first maintenance ideas in the
+vibeforge1111/keep-codex-fast Codex skill. This repository is maintained as a
+separate open source utility with its own project name, CLI, daemon launcher,
+tests, and release documentation.
