@@ -1,205 +1,203 @@
 # Keep Codex Fast
 
-![Keep Codex Fast cover](assets/keep-codex-fast-cover.png)
+Safe, backup-first maintenance for local Codex state.
 
-When Codex starts feeling heavy after weeks of chats, terminals, logs, worktrees, and project history, this gives you a calm way to inspect what is going on and reduce local drag.
-
-This skill helps you organize local state without losing context.
-
-The rule is simple:
-
-> Make handoffs first. Archive, don't delete. Apply changes only when you are ready.
-
-## Who This Is For
-
-Use this if Codex has started feeling slower after heavy use, especially if you:
-
-- keep long chats around
-- resume old threads often
-- work across many repos
-- run multiple terminals or dev servers
-- want maintenance to feel safe, not scary
+Keep Codex Fast helps heavy Codex users inspect and clean local state without losing continuity. It is intentionally conservative: report mode is read-only, apply mode archives instead of deleting, and the resident daemon is logs-only.
 
 ## What It Does
 
-By default, this skill only reports. It does not write files, create backups, move folders, or change local Codex state until you explicitly ask it to.
+- Reports local Codex state size and maintenance candidates.
+- Archives old non-pinned sessions instead of deleting them.
+- Creates metadata backups before full apply mode.
+- Moves stale worktrees out of the hot path.
+- Rotates large `logs_*.sqlite*` files and `log/codex-tui.log`.
+- Prunes missing or temporary project entries from `config.toml`.
+- Normalizes Windows extended paths in local SQLite text fields.
+- Reports heavy Node/dev processes without killing them.
 
-It helps Codex:
+## Safety Model
 
-- see which local state has grown over time
-- create handoff docs before archiving old chats
-- back up important state before applying changes
-- archive old chats instead of deleting them
-- move stale worktrees out of the hot path
-- rotate large logs
-- prune dead project references
-- report heavy Node/dev processes without killing them
+Default mode is read-only and pseudonymous. It does not write files, create backups, move folders, or mutate Codex state.
 
-## Install
+Apply mode is backup-first and archive-only. It does not permanently delete chats, logs, worktrees, memories, skills, plugins, automations, or credentials.
 
-Ask Codex:
+The daemon is narrower than full maintenance. It only watches Codex log files, waits for Codex to exit, rotates logs above the configured threshold, writes JSONL status, and continues running.
 
-```text
-Install the keep-codex-fast skill from https://github.com/vibeforge1111/keep-codex-fast
-```
+## Requirements
 
-Or clone/copy this folder into your Codex skills directory as `keep-codex-fast`.
+- Python 3.11 or newer.
+- Windows, macOS, or Linux for report/manual mode.
+- Windows for `scripts\keep-codex-fastd.cmd` daemon helpers.
+- A local Codex home directory, usually:
+  - Windows: `%USERPROFILE%\.codex`
+  - macOS/Linux: `~/.codex`
+
+No third-party Python dependencies are required.
 
 ## Quick Start
 
-After installing, ask Codex:
-
-```text
-Use $keep-codex-fast to inspect my Codex local state and recommend a safe maintenance plan.
-```
-
-Codex should show you what it found first. Then you decide what to hand off, what to keep active, and what can be archived.
-
-## Handoffs First
-
-Before archiving old active chats, create handoff documents for any repo/session you may want to continue.
-
-A handoff is a small continuity note. It captures:
-
-- what you were doing
-- what changed
-- what files matter
-- what commands or checks already ran
-- what is still broken or undecided
-- what to do next
-
-That lets you archive the heavy chat and start a fresh Codex thread from the handoff.
-
-Copy this into each active repo chat you care about:
-
-```text
-Create a comprehensive handoff document for this repo/session before I archive Codex history.
-
-Include:
-- repo/path and branch
-- current goal
-- what we already completed
-- files touched or investigated
-- commands/tests already run
-- known errors, warnings, or failing checks
-- open decisions
-- constraints, user preferences, and do-not-touch areas
-- the next 3-7 concrete steps
-
-Also include a reactivation prompt I can paste into a fresh Codex chat so it can continue from this handoff without relying on the old chat context.
-
-Save the handoff in a sensible repo-local place like docs/codex-handoffs/YYYY-MM-DD-topic.md unless this repo already has a better handoff location.
-```
-
-## Safe Apply
-
-After handoffs exist for the chats you care about, use this:
-
-```text
-Use $keep-codex-fast to apply safe Codex maintenance.
-
-Before changing anything, confirm that important active repo chats have handoff docs or do not need them.
-
-Then back up first, archive instead of deleting, move stale worktrees, rotate large logs, prune dead config references, and verify the result.
-
-If Codex is currently running, do not mutate local state. Tell me to close Codex first.
-```
-
-## Weekly Or Biweekly Reminder
-
-Recurring maintenance should be a reminder, not an automatic apply.
-
-Why: an automation cannot know whether you created handoffs for chats you still care about. It should inspect and remind you, but not archive, move, prune, rotate, normalize, delete, or mutate anything by itself.
-
-Copy this into Codex:
-
-```text
-Use $keep-codex-fast to create a recurring Codex maintenance reminder.
-
-Schedule it weekly if I use Codex heavily, or biweekly if that seems safer.
-
-The reminder should:
-- run the keep-codex-fast report first
-- never pass --apply or run mutating maintenance automatically
-- never archive, move, prune, rotate, normalize, delete, or mutate local Codex state
-- remind me to create comprehensive handoff docs and reactivation prompts for active repo chats before any manual apply
-- summarize active session size, archived session size, extended path candidates, old session candidates, worktree candidates, log size, and top Node/dev processes
-- report heavy Node/dev processes without killing them
-- tell me that manual apply should only happen after I confirm handoffs exist or are not needed and Codex is closed
-```
-
-## Advanced: Manual Script Use
-
-Most users can stay inside Codex and use the prompts above. The script is here for people who want to run it directly.
-
-Report only. This is read-only and privacy-safe by default:
+Run a read-only report:
 
 ```bash
 python scripts/keep_codex_fast.py
 ```
 
-Show raw thread IDs, chat titles, paths, and process paths only when you need detail:
+Show raw thread IDs, titles, and paths only when needed:
 
 ```bash
 python scripts/keep_codex_fast.py --details
 ```
 
-Create backups only, without moving or changing local state:
+Use a non-default Codex home:
+
+```bash
+python scripts/keep_codex_fast.py --codex-home /path/to/.codex
+```
+
+On Windows PowerShell:
+
+```powershell
+python .\scripts\keep_codex_fast.py
+```
+
+## Full Maintenance
+
+Create backups only:
 
 ```bash
 python scripts/keep_codex_fast.py --backup-only
 ```
 
-Backup folders can contain private local Codex metadata. Keep them on your machine, and do not publish or share them unless you have reviewed what is inside.
-
-Apply archive/maintenance actions:
+Apply full maintenance after you have created handoffs for active work you may want to resume:
 
 ```bash
 python scripts/keep_codex_fast.py --apply --archive-older-than-days 10 --worktree-older-than-days 7
 ```
 
-Wait for Codex to exit before applying:
+If Codex is running, full apply mode will skip mutations unless you explicitly ask it to wait:
 
 ```bash
 python scripts/keep_codex_fast.py --apply --wait-for-codex-exit
 ```
 
-Rotate only logs, without archiving sessions, moving worktrees, pruning config, or normalizing SQLite paths:
+Backup folders can contain private local Codex metadata. Keep them local unless you have reviewed their contents.
+
+## Logs-Only Cleanup
+
+Manual logs-only cleanup:
 
 ```bash
 python scripts/keep_codex_fast.py --apply --logs-only --wait-for-codex-exit
 ```
 
-Run a resident logs-only daemon on Windows:
+This mode only rotates Codex log files. It does not archive sessions, move worktrees, prune config, or normalize SQLite paths.
+
+## Windows Daemon
+
+Start the resident logs-only daemon:
 
 ```cmd
 scripts\keep-codex-fastd.cmd start
+```
+
+Check status:
+
+```cmd
 scripts\keep-codex-fastd.cmd status
+```
+
+Stop it:
+
+```cmd
 scripts\keep-codex-fastd.cmd stop
 ```
 
-The daemon waits for Codex to exit before rotating large `logs_*.sqlite*` and `log/codex-tui.log`, writes status to `.codex\maintenance-runs\keep-codex-fastd.log.jsonl`, verifies the next log size, then keeps waiting. It does not archive sessions or touch worktrees/config.
+Run in the foreground for debugging:
 
-## What Can Change
+```cmd
+scripts\keep-codex-fastd.cmd foreground
+```
 
-The skill can safely handle:
+The daemon writes JSONL status to:
 
-- old non-pinned active sessions
-- stale worktrees
-- large `logs_*.sqlite*` files
-- large `log/codex-tui.log` files, archived with an empty same-path placeholder
-- dead/temp project entries in `config.toml`
-- Windows `\\?\C:\...` path mismatches in local SQLite text fields
+```text
+%USERPROFILE%\.codex\maintenance-runs\keep-codex-fastd.log.jsonl
+```
 
-It does not permanently delete chats, logs, or worktrees. It moves them into archive folders and writes backup/restore artifacts before applying changes.
+Typical events include:
 
-## Mental Model
+- `started`
+- `check`
+- `waiting_for_codex_exit`
+- `rotated`
+- `rotation_error`
+- `stopped`
 
-- Chats are for execution.
-- Handoff docs are for memory.
-- Archives are for history.
-- Fresh threads are for speed.
+## Handoffs First
 
-## Flow
+Before archiving old active chats, create handoff documents for any repo/session you may want to continue.
 
-![Keep Codex Fast flow](assets/keep-codex-fast-flow.svg)
+A useful handoff captures:
+
+- repo/path and branch
+- current goal
+- completed work
+- files touched or investigated
+- commands/tests already run
+- known errors or warnings
+- open decisions
+- constraints and do-not-touch areas
+- next concrete steps
+
+See [references/handoff-template.md](references/handoff-template.md) for a starter template.
+
+## Output Privacy
+
+Without `--details`, reports avoid printing raw thread IDs, chat titles, local paths, and process paths where practical. Counts and pseudonymous labels are used instead.
+
+Use `--details` only when you need diagnostic precision and are comfortable seeing local identifiers in terminal output.
+
+## Development
+
+Run the smoke tests:
+
+```bash
+python tests/smoke_test.py
+```
+
+Or with pytest:
+
+```bash
+python -m pytest
+```
+
+Run syntax checks:
+
+```bash
+python -m py_compile scripts/keep_codex_fast.py tests/smoke_test.py
+```
+
+## Repository Layout
+
+```text
+scripts/
+  keep_codex_fast.py       Main CLI and daemon logic
+  keep-codex-fastd.cmd     Windows daemon command shim
+  keep-codex-fastd.ps1     Windows daemon launcher
+tests/
+  smoke_test.py            Fake Codex-home smoke tests
+references/
+  handoff-template.md      Handoff template for active work
+agents/
+  openai.yaml              Optional Codex-facing metadata
+assets/
+  *.png, *.svg             README assets
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).
+
+## Status
+
+This project is a local maintenance utility. Review output before applying changes, and keep backups private unless you have inspected them.
