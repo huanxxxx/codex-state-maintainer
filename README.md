@@ -2,9 +2,9 @@
 
 ![Codex State Maintainer cover](assets/codex-state-maintainer-cover.png)
 
-Safe, backup-first maintenance for local Codex state.
+Privacy-safe diagnosis and bounded log maintenance for local Codex state.
 
-Codex State Maintainer helps heavy Codex users inspect and clean local state without losing continuity. It is intentionally conservative: report mode is read-only, apply mode archives instead of deleting, and the resident daemon is logs-only.
+Codex State Maintainer helps heavy Codex users inspect local state and keep active log files bounded. It is intentionally conservative: report mode is read-only, manual log maintenance has an explicit scope, and the resident daemon only rotates logs and removes its own log archives after the configured retention period.
 
 ## Why This Matters
 
@@ -15,19 +15,16 @@ Codex State Maintainer gives maintainers a small, auditable control surface for 
 ## What It Does
 
 - Reports local Codex state size and maintenance candidates.
-- Archives old non-pinned sessions instead of deleting them.
-- Creates metadata backups before full apply mode.
-- Moves stale worktrees out of the hot path.
 - Rotates large `logs_*.sqlite*` files and `log/codex-tui.log`.
-- Prunes missing or temporary project entries from `config.toml`.
-- Normalizes Windows extended paths in local SQLite text fields.
+- Removes `codex-state-maintainer-*` log archives older than seven days by default.
 - Reports heavy Node/dev processes without killing them.
+- Keeps broad session, worktree, config, and SQLite maintenance behind an explicit deprecated legacy switch.
 
 ## Safety Model
 
 Default mode is read-only and pseudonymous. It does not write files, create backups, move folders, or mutate Codex state.
 
-Apply mode is backup-first and archive-only. It does not permanently delete chats, logs, worktrees, memories, skills, plugins, automations, or credentials.
+Logs-only apply mode rotates active log files and deletes only this tool's expired archived-log directories. It does not delete chats, sessions, worktrees, memories, skills, plugins, automations, or credentials.
 
 The daemon is narrower than full maintenance. It only watches Codex log files, waits for Codex to exit, rotates logs above the configured threshold, writes JSONL status, and continues running.
 
@@ -68,37 +65,43 @@ On Windows PowerShell:
 python .\scripts\codex_state_maintainer.py
 ```
 
-## Full Maintenance
-
-Create backups only:
-
-```bash
-python scripts/codex_state_maintainer.py --backup-only
-```
-
-Apply full maintenance after you have created handoffs for active work you may want to resume:
-
-```bash
-python scripts/codex_state_maintainer.py --apply --archive-older-than-days 10 --worktree-older-than-days 7
-```
-
-If Codex is running, full apply mode will skip mutations unless you explicitly ask it to wait:
-
-```bash
-python scripts/codex_state_maintainer.py --apply --wait-for-codex-exit
-```
-
-Backup folders can contain private local Codex metadata. Keep them local unless you have reviewed their contents.
-
 ## Logs-Only Cleanup
 
-Manual logs-only cleanup:
+Manual logs-only maintenance waits for Codex to exit, rotates active logs above the threshold, and deletes this tool's archived-log directories older than seven days:
 
 ```bash
 python scripts/codex_state_maintainer.py --apply --logs-only --wait-for-codex-exit
 ```
 
-This mode only rotates Codex log files. It does not archive sessions, move worktrees, prune config, or normalize SQLite paths.
+Change the retention period:
+
+```bash
+python scripts/codex_state_maintainer.py --apply --logs-only --wait-for-codex-exit --archive-retention-days 14
+```
+
+Disable automatic archived-log deletion:
+
+```bash
+python scripts/codex_state_maintainer.py --apply --logs-only --wait-for-codex-exit --archive-retention-days 0
+```
+
+Retention is strictly limited to direct, non-symlink directories named `codex-state-maintainer-*` under `<codex-home>/archived_logs`.
+
+## Deprecated Legacy Full Maintenance
+
+Broad mutation of Codex sessions, worktrees, configuration, and SQLite paths is deprecated because it depends on Codex internal state. It now requires an explicit legacy scope:
+
+```bash
+python scripts/codex_state_maintainer.py --apply --legacy-full-maintenance --wait-for-codex-exit
+```
+
+Backup-only legacy mode is also explicit:
+
+```bash
+python scripts/codex_state_maintainer.py --backup-only --legacy-full-maintenance
+```
+
+Review legacy output carefully, create handoffs first, and expect future Codex schema changes to make these operations incompatible. Backup folders can contain private local metadata.
 
 ## Windows Daemon
 
@@ -139,7 +142,12 @@ Typical events include:
 - `waiting_for_codex_exit`
 - `rotated`
 - `rotation_error`
+- `archive_retention_check`
+- `archive_retention_cleaned`
+- `archive_retention_error`
 - `stopped`
+
+The daemon uses a seven-day archived-log retention period by default. Pass `--archive-retention-days 0` after `foreground` or `start` to disable it.
 
 ## Handoffs First
 
@@ -193,7 +201,9 @@ scripts/
   codex-state-maintainerd.cmd     Windows daemon command shim
   codex-state-maintainerd.ps1     Windows daemon launcher
 tests/
-  smoke_test.py            Fake Codex-home smoke tests
+  smoke_test.py                   Fake Codex-home smoke tests
+  test_log_retention.py           Archived-log containment and lifecycle tests
+  test_cli_scope.py               Mainline and legacy CLI boundary tests
 references/
   handoff-template.md      Handoff template for active work
 agents/

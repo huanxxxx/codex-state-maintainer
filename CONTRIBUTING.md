@@ -7,8 +7,9 @@ Thanks for helping improve Codex State Maintainer.
 - Preserve user continuity before reducing local state.
 - Prefer report-only behavior by default.
 - Archive instead of deleting.
-- Back up before full apply mode.
+- Keep broad state mutation behind the explicit deprecated legacy scope.
 - Keep the daemon logs-only.
+- Limit retention deletion to validated `codex-state-maintainer-*` directories under `archived_logs`.
 - Do not add network calls, telemetry, or credential handling.
 
 ## Development Setup
@@ -33,6 +34,7 @@ python -m pytest
 - Add or update smoke coverage for behavior changes.
 - Keep report mode read-only.
 - Confirm logs-only mode does not archive sessions, move worktrees, prune config, or normalize SQLite paths.
+- Add containment, symlink, report-only, disabled-retention, and age-boundary tests for retention changes.
 - Avoid printing raw local identifiers unless `--details` is used.
 - Do not include local `.codex` data, backups, logs, screenshots with private paths, or generated archives.
 

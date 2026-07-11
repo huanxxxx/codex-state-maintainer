@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Backup-first Codex local-state maintenance.
+"""Privacy-safe Codex diagnosis and bounded log maintenance.
 
-Default mode is a read-only, privacy-safe report. Use --apply to archive/move/normalize.
+Default mode is a read-only, privacy-safe report. Broad mutation is deprecated.
 """
 
 from __future__ import annotations
@@ -55,6 +55,14 @@ class LogMaintenanceResult:
     sqlite_total: int
     plaintext_total: int
     archive_root: Path | None = None
+
+
+@dataclass
+class ArchivedLogRetentionResult:
+    candidate_count: int
+    candidate_bytes: int
+    removed_count: int
+    released_bytes: int
 
 
 def now_stamp() -> str:
@@ -480,6 +488,79 @@ def log_candidates(codex_home: Path) -> list[LogCandidate]:
     return candidates
 
 
+def archived_log_retention_candidates(
+    codex_home: Path,
+    retention_days: int,
+    *,
+    now: float | None = None,
+) -> list[Path]:
+    if retention_days == 0:
+        return []
+    archive_root = codex_home / "archived_logs"
+    if not archive_root.is_dir():
+        return []
+    canonical_root = canonical_path(archive_root)
+    cutoff = (time.time() if now is None else now) - retention_days * 86400
+    candidates: list[Path] = []
+    for path in archive_root.iterdir():
+        if (
+            not path.name.startswith("codex-state-maintainer-")
+            or _is_link_or_junction(path)
+            or not path.is_dir()
+        ):
+            continue
+        canonical_candidate = canonical_path(path)
+        if canonical_candidate.parent != canonical_root:
+            continue
+        if path.stat().st_mtime < cutoff:
+            candidates.append(path)
+    return sorted(candidates, key=lambda path: path.name)
+
+
+def _is_link_or_junction(path: Path) -> bool:
+    return path.is_symlink() or (
+        hasattr(path, "is_junction") and path.is_junction()
+    )
+
+
+def _remove_archived_log_tree(path: Path) -> None:
+    for child in path.iterdir():
+        if hasattr(child, "is_junction") and child.is_junction():
+            child.rmdir()
+        elif child.is_symlink() or child.is_file():
+            child.unlink()
+        elif child.is_dir():
+            _remove_archived_log_tree(child)
+        else:
+            child.unlink()
+    path.rmdir()
+
+
+def maintain_archived_logs(
+    codex_home: Path,
+    retention_days: int,
+    apply: bool,
+) -> ArchivedLogRetentionResult:
+    candidates = archived_log_retention_candidates(codex_home, retention_days)
+    candidate_bytes = sum(size_bytes(path) for path in candidates)
+    report(f"archived_log_retention_candidates {len(candidates)}")
+    report(f"archived_log_retention_candidate_mb {mb(candidate_bytes)}")
+    removed_count = 0
+    released_bytes = 0
+    if apply:
+        for path in candidates:
+            item_size = size_bytes(path)
+            _remove_archived_log_tree(path)
+            removed_count += 1
+            released_bytes += item_size
+    return ArchivedLogRetentionResult(
+        candidate_count=len(candidates),
+        candidate_bytes=candidate_bytes,
+        removed_count=removed_count,
+        released_bytes=released_bytes,
+    )
+
+
 def rotate_logs(codex_home: Path, threshold_mb: int, stamp: str, apply: bool) -> LogMaintenanceResult:
     candidates = log_candidates(codex_home)
     sqlite_total = sum(item.path.stat().st_size for item in candidates if item.path.name.startswith("logs_"))
@@ -508,6 +589,7 @@ def rotate_logs(codex_home: Path, threshold_mb: int, stamp: str, apply: bool) ->
 def run_logs_only(args: argparse.Namespace, codex_home: Path, effective_apply: bool, stamp: str) -> LogMaintenanceResult:
     report("scope logs_only")
     result = rotate_logs(codex_home, args.rotate_logs_above_mb, stamp, effective_apply)
+    maintain_archived_logs(codex_home, getattr(args, "archive_retention_days", 7), effective_apply)
     verify_sizes(codex_home)
     top_node_processes(args.details)
     report("done")
@@ -593,6 +675,38 @@ def run_logs_daemon(args: argparse.Namespace) -> int:
                         "traceback": traceback.format_exc(limit=5),
                     },
                 )
+            try:
+                retention = maintain_archived_logs(
+                    codex_home,
+                    getattr(args, "archive_retention_days", 7),
+                    apply=True,
+                )
+                report_jsonl(
+                    log_path,
+                    {
+                        "event": "archive_retention_check",
+                        "candidate_count": retention.candidate_count,
+                        "candidate_bytes": retention.candidate_bytes,
+                    },
+                )
+                if retention.removed_count:
+                    report_jsonl(
+                        log_path,
+                        {
+                            "event": "archive_retention_cleaned",
+                            "removed_count": retention.removed_count,
+                            "released_bytes": retention.released_bytes,
+                        },
+                    )
+            except Exception as exc:
+                report_jsonl(
+                    log_path,
+                    {
+                        "event": "archive_retention_error",
+                        "error_type": type(exc).__name__,
+                        "error": str(exc),
+                    },
+                )
             if getattr(args, "daemon_once", False):
                 break
             time.sleep(interval)
@@ -664,6 +778,7 @@ def run(args: argparse.Namespace) -> int:
         return 2
 
     logs_only = bool(getattr(args, "logs_only", False))
+    legacy_full_maintenance = bool(getattr(args, "legacy_full_maintenance", False))
     stamp = now_stamp()
     backup_root = Path(args.backup_root).expanduser() if args.backup_root else documents_backup_root() / f"codex-state-maintainer-{stamp}"
     backup_root = backup_root.resolve()
@@ -686,12 +801,14 @@ def run(args: argparse.Namespace) -> int:
         report(f"backup_root {backup_root}")
     report(f"requested_mode {requested_mode}")
     report(f"effective_mode {effective_mode}")
+    if legacy_full_maintenance:
+        report("warning legacy_full_maintenance_deprecated=true")
     if effective_mode == "report":
         report("mode_safety read_only=true privacy=pseudonymous")
     elif effective_mode == "backup-only":
         report("mode_safety backup_only=true archives=false state_writes=false")
     elif logs_only:
-        report("mode_safety logs_only=true archive_only=true permanent_delete=false")
+        report("mode_safety logs_only=true bounded_retention=true archived_log_delete=true")
     else:
         report("mode_safety backup_first=true archive_only=true permanent_delete=false")
     if args.apply and running:
@@ -733,6 +850,11 @@ def run(args: argparse.Namespace) -> int:
     prune_config(codex_home, backup_root, effective_apply, effective_backup)
     move_stale_worktrees(codex_home, backup_root, args.worktree_older_than_days, stamp, effective_apply)
     rotate_logs(codex_home, args.rotate_logs_above_mb, stamp, effective_apply)
+    maintain_archived_logs(
+        codex_home,
+        getattr(args, "archive_retention_days", 7),
+        apply=False,
+    )
     verify_sizes(codex_home)
     top_node_processes(args.details)
     report("done")
@@ -741,7 +863,7 @@ def run(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Safe, backup-first, archive-only Codex local-state maintenance."
+        description="Privacy-safe Codex diagnosis and bounded logs-only maintenance."
     )
     parser.add_argument("--apply", action="store_true", help="Apply maintenance actions. Default is report-only.")
     parser.add_argument(
@@ -761,6 +883,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="Only report or rotate Codex log files. Does not archive sessions, move worktrees, or prune config.",
     )
     parser.add_argument(
+        "--legacy-full-maintenance",
+        action="store_true",
+        help="Enable deprecated broad session, worktree, config, and SQLite maintenance.",
+    )
+    parser.add_argument(
         "--daemon",
         action="store_true",
         help="Run a logs-only maintenance daemon. It waits for Codex to exit before rotating logs.",
@@ -774,11 +901,29 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--archive-older-than-days", type=int, default=10)
     parser.add_argument("--worktree-older-than-days", type=int, default=7)
     parser.add_argument("--rotate-logs-above-mb", type=int, default=64)
+    parser.add_argument(
+        "--archive-retention-days",
+        type=int,
+        default=7,
+        help="Delete logs-only archive directories older than this many days. Use 0 to disable.",
+    )
     args = parser.parse_args(argv)
     if args.apply and args.backup_only:
         parser.error("--apply and --backup-only cannot be used together")
-    if args.daemon and (args.apply or args.backup_only or args.logs_only):
-        parser.error("--daemon is already logs-only and cannot be combined with --apply, --backup-only, or --logs-only")
+    if args.logs_only and args.legacy_full_maintenance:
+        parser.error("--logs-only and --legacy-full-maintenance cannot be used together")
+    if args.apply and not (args.logs_only or args.legacy_full_maintenance):
+        parser.error("--apply requires --logs-only or --legacy-full-maintenance")
+    if args.backup_only and not args.legacy_full_maintenance:
+        parser.error("--backup-only requires --legacy-full-maintenance")
+    if args.daemon and (
+        args.apply or args.backup_only or args.logs_only or args.legacy_full_maintenance
+    ):
+        parser.error(
+            "--daemon is already logs-only and cannot be combined with --apply, --backup-only, --logs-only, or --legacy-full-maintenance"
+        )
+    if args.archive_retention_days < 0:
+        parser.error("--archive-retention-days must be 0 or greater")
     return args
 
 

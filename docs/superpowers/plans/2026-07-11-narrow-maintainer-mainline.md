@@ -115,7 +115,7 @@ Require retention safety tests for cleanup changes, retain the no-network/no-cre
 
 - [ ] **Step 3: Run documentation and repository checks**
 
-Run `rg -n "legacy-full-maintenance|archive-retention-days|Logs-Only Cleanup|Windows Daemon|Output Privacy" README.md CONTRIBUTING.md CHANGELOG.md`, `python -m py_compile scripts\codex_state_maintainer.py tests\*.py`, `python -m pytest -q`, and `git diff --check`. Required terms must be present and every command must exit zero.
+Run `rg -n "legacy-full-maintenance|archive-retention-days|Logs-Only Cleanup|Windows Daemon|Output Privacy" README.md CONTRIBUTING.md CHANGELOG.md`, compile the main script and each Python test discovered by PowerShell, run `python -m pytest -q`, and run `git diff --check`. Required terms must be present and every command must exit zero.
 
 - [ ] **Step 4: Commit implementation**
 

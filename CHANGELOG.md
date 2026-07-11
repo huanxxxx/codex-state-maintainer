@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-No changes yet.
+- Narrowed the supported mainline to privacy-safe diagnosis and bounded logs-only maintenance.
+- Added automatic cleanup of `codex-state-maintainer-*` log archives older than seven days, with strict containment and symlink protection.
+- Added `--archive-retention-days`; use `0` to disable archived-log cleanup.
+- Required `--legacy-full-maintenance` for deprecated session, worktree, config, SQLite, and backup-only operations.
+- Added merged ChatGPT/Codex desktop-host detection.
+- Hardened daemon PID ownership validation to avoid stopping unrelated processes.
 
 ## 0.1.0 - 2026-06-04
 
