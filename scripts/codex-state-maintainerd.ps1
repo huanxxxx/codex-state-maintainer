@@ -34,11 +34,28 @@ if ($RemainingArgs) {
 function Test-DaemonProcess {
     param([int] $PidValue)
     try {
-        Get-Process -Id $PidValue -ErrorAction Stop | Out-Null
-        return $true
+        $process = Get-CimInstance Win32_Process -Filter "ProcessId = $PidValue" -ErrorAction Stop
     } catch {
         return $false
     }
+    if (-not $process) {
+        return $false
+    }
+
+    $commandLine = [string] $process.CommandLine
+    if (-not $commandLine) {
+        return $false
+    }
+
+    $scriptPath = [System.IO.Path]::GetFullPath($DaemonScript)
+    $scriptLeaf = [System.IO.Path]::GetFileName($DaemonScript)
+    return (
+        $commandLine.IndexOf("--daemon", [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -and
+        (
+            $commandLine.IndexOf($scriptPath, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+            $commandLine.IndexOf($scriptLeaf, [System.StringComparison]::OrdinalIgnoreCase) -ge 0
+        )
+    )
 }
 
 function Get-DaemonPid {
