@@ -124,6 +124,16 @@ def canonical_path(path: Path) -> Path:
         return path.absolute()
 
 
+def is_codex_windows_process(name: str, command_line: str) -> bool:
+    lower_name = name.lower()
+    lower_command = command_line.lower()
+    if lower_name == "codex.exe":
+        return name == "Codex.exe" or "app-server" in lower_command or "openai.codex" in lower_command
+    if lower_name == "chatgpt.exe":
+        return "openai.codex_" in lower_command or "\\appdata\\roaming\\codex\\" in lower_command
+    return False
+
+
 def codex_processes_running() -> list[str]:
     system = platform.system()
     try:
@@ -143,7 +153,7 @@ def codex_processes_running() -> list[str]:
                 name = str(row.get("Name") or "")
                 cmd = str(row.get("CommandLine") or "")
                 pid = row.get("ProcessId")
-                if name == "Codex.exe" or (name == "codex.exe" and ("app-server" in cmd or "OpenAI.Codex" in cmd)):
+                if is_codex_windows_process(name, cmd):
                     hits.append(f"{pid} {name}")
             return hits
         output = subprocess.check_output(["ps", "-axo", "pid=,comm=,args="], text=True)
